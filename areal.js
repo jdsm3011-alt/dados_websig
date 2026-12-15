@@ -62,14 +62,22 @@ function inicializarAreal(bgri, map) {
     const [camadaPontos, bufferDissolvido, bufferIndividual] =
         [1, 2, 3].map(() => L.layerGroup().addTo(map));
     let pontosAtuais = [];
+    let analiseConcluida = false;
+
+    const invalidarAnalise = () => {
+        analiseConcluida = false;
+        bufferDissolvido.clearLayers();
+        bufferIndividual.clearLayers();
+        resultado.textContent = 'Resultado: —';
+    };
 
     categoria.addEventListener('change', async () => {
         const chave = categoria.value;
         const nomeCategoria = textoOpcao(categoria);
 
+        invalidarAnalise();
         estado.textContent = 'A carregar os pontos…';
         [camadaPontos, bufferDissolvido, bufferIndividual].forEach(g => g.clearLayers());
-        resultado.textContent = 'Resultado: —';
 
         try {
             if (!ficheiros[chave]) {
@@ -85,8 +93,12 @@ function inicializarAreal(bgri, map) {
                     radius: 5, color: '#333', weight: 1, fillColor: '#e74c3c', fillOpacity: 1
                 }),
                 onEachFeature: (ponto, marcador) => {
-                    marcador.bindPopup('A calcular estimativas…');
+                    marcador.bindPopup('Clique no botão Analisar antes de consultar este ponto.');
                     marcador.on('click', () => {
+                        if (!analiseConcluida) {
+                            marcador.setPopupContent('Clique no botão Analisar antes de consultar este ponto.');
+                            return;
+                        }
                         const area = circulo(ponto.geometry.coordinates, Number(raio.value));
                         bufferIndividual.clearLayers();
                         L.geoJSON(area, { style: { color: '#e76f21', fillOpacity: 0.12, weight: 2 } }).addTo(bufferIndividual);
@@ -100,12 +112,22 @@ function inicializarAreal(bgri, map) {
             }).addTo(camadaPontos);
 
             if (pontosAtuais.length) map.fitBounds(camada.getBounds(), { padding: [20, 20], maxZoom: 15 });
-            estado.textContent = `${pontosAtuais.length} pontos de ${nomeCategoria} no mapa. Clique num ponto para ver o resultado individual.`;
+            estado.textContent = `${pontosAtuais.length} pontos de ${nomeCategoria} no mapa.`;
         } catch (erro) {
             pontosAtuais = [];
             estado.textContent = 'Não foi possível carregar esta categoria. Verifique a ligação ou o ficheiro no repositório.';
             console.error('Falha ao carregar equipamentos', erro);
         }
+    });
+
+    raio.addEventListener('change', () => {
+        invalidarAnalise();
+        if (pontosAtuais.length) estado.textContent = 'Configuração alterada. Clique em Analisar para atualizar os resultados.';
+    });
+
+    atributo.addEventListener('change', () => {
+        invalidarAnalise();
+        if (pontosAtuais.length) estado.textContent = 'Configuração alterada. Clique em Analisar para atualizar os resultados.';
     });
 
     form.addEventListener('submit', async evento => {
@@ -131,6 +153,7 @@ function inicializarAreal(bgri, map) {
             resultado.textContent = `Resultado: ${fmt(total)} - ${textoOpcao(atributo)}`;
             estado.textContent = 'Análise concluída. Clique num ponto para consultar o resultado individual.';
             map.fitBounds(camada.getBounds(), { padding: [20, 20], maxZoom: 15 });
+            analiseConcluida = true;
         } catch (erro) {
             estado.textContent = 'Não foi possível concluir a análise. Tente uma categoria com menos pontos.';
             console.error('Falha na análise areal', erro);
