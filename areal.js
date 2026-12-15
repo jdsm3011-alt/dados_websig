@@ -66,6 +66,7 @@ function inicializarAreal(bgri, map) {
 
     const invalidarAnalise = () => {
         analiseConcluida = false;
+        map.closePopup();
         bufferDissolvido.clearLayers();
         bufferIndividual.clearLayers();
         resultado.textContent = 'Resultado: —';
@@ -93,20 +94,22 @@ function inicializarAreal(bgri, map) {
                     radius: 5, color: '#333', weight: 1, fillColor: '#e74c3c', fillOpacity: 1
                 }),
                 onEachFeature: (ponto, marcador) => {
-                    marcador.bindPopup('Clique no botão Analisar antes de consultar este ponto.');
                     marcador.on('click', () => {
                         if (!analiseConcluida) {
-                            marcador.setPopupContent('Clique no botão Analisar antes de consultar este ponto.');
                             return;
                         }
+
                         const area = circulo(ponto.geometry.coordinates, Number(raio.value));
                         bufferIndividual.clearLayers();
-                        L.geoJSON(area, { style: { color: '#e76f21', fillOpacity: 0.12, weight: 2 } }).addTo(bufferIndividual);
-                        marcador.setPopupContent(criarPopup(
+                        L.geoJSON(area, {
+                            style: { color: '#e76f21', fillOpacity: 0.12, weight: 2 }
+                        }).addTo(bufferIndividual);
+
+                        marcador.bindPopup(criarPopup(
                             ponto.properties.nome || `${nomeCategoria} (OpenStreetMap)`,
                             textoOpcao(atributo),
                             calcularAtributo(bgri, area, atributo.value)
-                        ));
+                        )).openPopup();
                     });
                 }
             }).addTo(camadaPontos);

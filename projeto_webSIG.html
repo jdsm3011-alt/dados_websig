@@ -80,6 +80,9 @@
     <script>
         const map = L.map('mapDIV').setView([41.16, -8.62], 12);
 
+        map.createPane('bgriPane');
+        map.getPane('bgriPane').style.zIndex = '350';
+
         const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             maxZoom: 19,
@@ -102,11 +105,12 @@
             console.log(dados.features.length, dados.features[0].properties);
 
             const bgri = L.geoJSON(dados, {
+                pane: 'bgriPane',
                 style: {
-                    color: '#35465b',
-                    weight: 1,
+                    color: '#000000',
+                    weight: 2.5,
                     fillColor: '#6baed6',
-                    fillOpacity: 0.5,
+                    fillOpacity: 0.12,
                     interactive: false
                 }
             }).addTo(map);
