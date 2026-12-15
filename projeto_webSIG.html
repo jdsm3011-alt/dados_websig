@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projeto em WebSIG</title>
+    <link rel="stylesheet" href="css/estilo.css">
+    <link rel="stylesheet" href="css/inicio.css">
+    <link rel="icon" type="image/png" href="imagens/foto_1.png">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        main.container { display: block; }
+        .intro { margin-bottom: 18px; }
+        #analise-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 20px 0 10px; }
+        #analise-form label { display: grid; gap: 4px; }
+        #analise-form select, #analise-form button { min-height: 36px; padding: 6px; }
+        #estado { min-height: 1.6em; color: #555; }
+        #mapDIV { height: 65vh; min-height: 360px; }
+        #resultado { margin-top: 16px; }
+        @media (max-width: 600px) { #mapDIV { height: 55vh; } }
+    </style>
+</head>
+<body>
+    <header class="cabecalho">
+        <nav aria-label="Navegação principal">
+            <ul>
+                <li><a href="index.html">Início</a></li>
+                <li><a href="formacao.html">Formação</a></li>
+                <li><a href="experiencia.html">Experiência</a></li>
+                <li><a href="competencias.html">Competências</a></li>
+                <li><a href="trabalhos.html">Trabalhos</a></li>
+                <li><a href="projeto_webSIG.html" class="ativo" aria-current="page">Projeto em WebSIG</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+       
+       
+        <form id="analise-form">
+            <label>Categoria
+                <select id="categoria" required>
+                    <option value="" selected disabled>Selecione uma categoria</option>
+                    <option value="escolas">Escolas</option>
+                    <option value="ensino_superior">Ensino superior</option>
+                    <option value="hospitais">Hospitais</option>
+                    <option value="saude_outros">Outros equipamentos de saúde</option>
+                    <option value="farmacias">Farmácias</option>
+                    <option value="seguranca_emergencia">Segurança e emergência</option>
+                    <option value="administracao_publica">Administração pública</option>
+                    <option value="cultura">Cultura</option>
+                    <option value="desporto">Desporto</option>
+                    <option value="social_comunitario">Social e comunitário</option>
+                    <option value="culto">Locais de culto</option>
+                    <option value="transportes">Transportes</option>
+                    <option value="parques_jardins">Parques e jardins</option>
+                    <option value="mercados">Mercados</option>
+                </select>
+            </label>
+            <label>Raio (m)
+                <select id="raio">
+                    <option value="250">250 m</option>
+                    <option value="500" selected>500 m</option>
+                    <option value="1000">1 000 m</option>
+                </select>
+            </label>
+            <label>Atributo BGRI
+                <select id="atributo" required></select>
+            </label>
+            <button type="submit">Analisar</button>
+        </form>
+        <p id="estado" role="status" aria-live="polite">Selecione uma categoria para ver os pontos no mapa.</p>
+        <div id="mapDIV" aria-label="Mapa das subseções estatísticas BGRI 2021 do Porto"></div>
+        <p id="resultado" aria-live="polite">Resultado: —</p>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+    <script src="areal.js"></script>
+    <script>
+        const map = L.map('mapDIV').setView([41.16, -8.62], 12);
+
+        const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            maxZoom: 19,
+            opacity: 0.35
+        }).addTo(map);
+
+        const controlo = L.control.layers(
+            { 'OpenStreetMap': osm },
+            {},
+            { collapsed: false }
+        ).addTo(map);
+
+        const URL_GEOJSON = 'https://raw.githubusercontent.com/jdsm3011-alt/dados_websig/4fbe0527eea256d904362459492eb6deab4c97c1/BGRI_2021_Porto.geojson';
+
+        async function carregarBGRI() {
+            const resposta = await fetch(URL_GEOJSON);
+            if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
+            const dados = await resposta.json();
+
+            console.log(dados.features.length, dados.features[0].properties);
+
+            const bgri = L.geoJSON(dados, {
+                style: {
+                    color: '#35465b',
+                    weight: 1,
+                    fillColor: '#6baed6',
+                    fillOpacity: 0.5,
+                    interactive: false
+                }
+            }).addTo(map);
+
+            controlo.addOverlay(bgri, 'BGRI 2021 – Porto');
+
+            const limites = bgri.getBounds();
+            if (limites.isValid()) map.fitBounds(limites);
+
+            inicializarAreal(dados, map);
+        }
+
+        carregarBGRI().catch(erro => console.error('Falha ao carregar o GeoJSON', erro));
+    </script>
+
+    <footer class="rodape">
+        <p><a href="mailto:jdsm3011@gmail.com">jdsm3011@gmail.com</a></p>
+        <div class="redes">
+            <a href="https://www.instagram.com/daniel.machado.04/" aria-label="Instagram"><img src="imagens/logo_instagram.png" alt="Instagram"></a>
+            <a href="https://www.linkedin.com/in/daniel-machado-064a0a407" aria-label="LinkedIn"><img src="imagens/logo_linkedin.png" alt="LinkedIn"></a>
+        </div>
+    </footer>
+</body>
+</html>
