@@ -43,8 +43,8 @@ function criarPopup(nome, atributo, total) {
 }
 
 function inicializarAreal(bgri, map) {
-    const [categoria, raio, atributo, estado, resultado] =
-        ['categoria', 'raio', 'atributo', 'estado', 'resultado'].map($);
+    const [categoria, raio, atributo, estado] =
+        ['categoria', 'raio', 'atributo', 'estado'].map($);
     const form = $('analise-form');
     const botao = form.querySelector('button[type="submit"]');
 
@@ -69,7 +69,6 @@ function inicializarAreal(bgri, map) {
         map.closePopup();
         bufferDissolvido.clearLayers();
         bufferIndividual.clearLayers();
-        resultado.textContent = 'Resultado:';
     };
 
     categoria.addEventListener('change', async () => {
@@ -91,6 +90,7 @@ function inicializarAreal(bgri, map) {
 
             const camada = L.geoJSON(pontosAtuais, {
                 pointToLayer: (_, latlng) => L.circleMarker(latlng, {
+                    pane: 'pontosPane',
                     radius: 5, color: '#333', weight: 1, fillColor: '#e74c3c', fillOpacity: 1
                 }),
                 onEachFeature: (ponto, marcador) => {
@@ -108,6 +108,8 @@ function inicializarAreal(bgri, map) {
                         const area = circulo(ponto.geometry.coordinates, Number(raio.value));
                         bufferIndividual.clearLayers();
                         L.geoJSON(area, {
+                            pane: 'bufferIndividualPane',
+                            interactive: false,
                             style: { color: '#e76f21', fillOpacity: 0.12, weight: 2 }
                         }).addTo(bufferIndividual);
 
@@ -156,6 +158,8 @@ function inicializarAreal(bgri, map) {
             bufferIndividual.clearLayers();
             bufferDissolvido.clearLayers();
             const camada = L.geoJSON(area, {
+                pane: 'bufferDissolvidoPane',
+                interactive: false,
                 style: { color: '#1d5b50', fillColor: '#55a889', fillOpacity: 0.3, weight: 2 }
             }).addTo(bufferDissolvido);
 
@@ -168,4 +172,22 @@ function inicializarAreal(bgri, map) {
             botao.disabled = false;
         }
     });
+
+    const criarPanes = () => {
+        const configuracoes = {
+            pontosPane: 650,
+            bufferIndividualPane: 550,
+            bufferDissolvidoPane: 500
+        };
+
+        Object.entries(configuracoes).forEach(([nome, zIndex]) => {
+            if (!map.getPane(nome)) {
+                map.createPane(nome);
+            }
+            map.getPane(nome).style.zIndex = String(zIndex);
+            map.getPane(nome).style.pointerEvents = nome === 'pontosPane' ? 'auto' : 'none';
+        });
+    };
+
+    criarPanes();
 }
