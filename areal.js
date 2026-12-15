@@ -69,7 +69,7 @@ function inicializarAreal(bgri, map) {
         map.closePopup();
         bufferDissolvido.clearLayers();
         bufferIndividual.clearLayers();
-        resultado.textContent = 'Resultado: —';
+        resultado.textContent = 'Resultado:';
     };
 
     categoria.addEventListener('change', async () => {
@@ -123,7 +123,7 @@ function inicializarAreal(bgri, map) {
         }
     });
 
-    raio.addEventListener('change', () => {
+    raio.addEventListener('input', () => {
         invalidarAnalise();
         if (pontosAtuais.length) estado.textContent = 'Configuração alterada. Clique em Analisar para atualizar os resultados.';
     });
@@ -153,8 +153,6 @@ function inicializarAreal(bgri, map) {
                 style: { color: '#1d5b50', fillColor: '#55a889', fillOpacity: 0.3, weight: 2 }
             }).addTo(bufferDissolvido);
 
-            resultado.textContent = `Resultado: ${fmt(total)} - ${textoOpcao(atributo)}`;
-            estado.textContent = 'Análise concluída. Clique num ponto para consultar o resultado individual.';
             map.fitBounds(camada.getBounds(), { padding: [20, 20], maxZoom: 15 });
             analiseConcluida = true;
         } catch (erro) {

@@ -13,7 +13,7 @@
         .intro { margin-bottom: 18px; }
         #analise-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 20px 0 10px; }
         #analise-form label { display: grid; gap: 4px; }
-        #analise-form select, #analise-form button { min-height: 36px; padding: 6px; }
+        #analise-form select, #analise-form input, #analise-form button { min-height: 36px; padding: 6px; }
         #estado { min-height: 1.6em; color: #555; }
         #mapDIV { height: 65vh; min-height: 360px; }
         #resultado { margin-top: 16px; }
@@ -58,11 +58,7 @@
                 </select>
             </label>
             <label>Raio (m)
-                <select id="raio">
-                    <option value="250">250 m</option>
-                    <option value="500" selected>500 m</option>
-                    <option value="1000">1 000 m</option>
-                </select>
+                <input id="raio" type="number" min="1" step="1" value="500" required>
             </label>
             <label>Atributo BGRI
                 <select id="atributo" required></select>
@@ -71,7 +67,7 @@
         </form>
         <p id="estado" role="status" aria-live="polite">Selecione uma categoria para ver os pontos no mapa.</p>
         <div id="mapDIV" aria-label="Mapa das subseções estatísticas BGRI 2021 do Porto"></div>
-        <p id="resultado" aria-live="polite">Resultado: —</p>
+        <p id="resultado" aria-live="polite">Resultado:</p>
     </main>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
