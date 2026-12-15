@@ -94,8 +94,14 @@ function inicializarAreal(bgri, map) {
                     radius: 5, color: '#333', weight: 1, fillColor: '#e74c3c', fillOpacity: 1
                 }),
                 onEachFeature: (ponto, marcador) => {
+                    const nomePonto = ponto.properties.nome
+                        || ponto.properties.name
+                        || ponto.properties.NAME
+                        || `${nomeCategoria} (OpenStreetMap)`;
+
                     marcador.on('click', () => {
                         if (!analiseConcluida) {
+                            marcador.bindPopup(nomePonto).openPopup();
                             return;
                         }
 
@@ -106,7 +112,7 @@ function inicializarAreal(bgri, map) {
                         }).addTo(bufferIndividual);
 
                         marcador.bindPopup(criarPopup(
-                            ponto.properties.nome || `${nomeCategoria} (OpenStreetMap)`,
+                            nomePonto,
                             textoOpcao(atributo),
                             calcularAtributo(bgri, area, atributo.value)
                         )).openPopup();
