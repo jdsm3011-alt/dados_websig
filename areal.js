@@ -43,8 +43,8 @@ function criarPopup(nome, atributo, total) {
 }
 
 function inicializarAreal(bgri, map) {
-    const [categoria, raio, atributo, estado] =
-        ['categoria', 'raio', 'atributo', 'estado'].map($);
+    const [categoria, raio, atributo, estado, resultado] =
+        ['categoria', 'raio', 'atributo', 'estado', 'resultado'].map($);
     const form = $('analise-form');
     const botao = form.querySelector('button[type="submit"]');
 
@@ -69,6 +69,7 @@ function inicializarAreal(bgri, map) {
         map.closePopup();
         bufferDissolvido.clearLayers();
         bufferIndividual.clearLayers();
+        resultado.textContent = 'Resultado:';
     };
 
     categoria.addEventListener('change', async () => {
@@ -163,6 +164,7 @@ function inicializarAreal(bgri, map) {
                 style: { color: '#1d5b50', fillColor: '#55a889', fillOpacity: 0.3, weight: 2 }
             }).addTo(bufferDissolvido);
 
+            resultado.textContent = `Resultado: ${fmt(total)} - ${textoOpcao(atributo)}`;
             map.fitBounds(camada.getBounds(), { padding: [20, 20], maxZoom: 15 });
             analiseConcluida = true;
         } catch (erro) {
