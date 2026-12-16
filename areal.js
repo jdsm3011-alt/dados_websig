@@ -37,7 +37,7 @@ function criarPopup(nome, atributo, total) {
     const conteudo = document.createElement('div');
     conteudo.innerHTML = '<strong></strong><p></p>';
     conteudo.firstChild.textContent = nome;
-    conteudo.lastChild.textContent = `Resultado: ${fmt(total)} - ${atributo}`;
+    conteudo.lastChild.textContent = `Resultado: ${fmt(total)}`;
     return conteudo;
 }
 
@@ -206,7 +206,7 @@ function inicializarAreal(bgri, map) {
                 style: { color: '#1d5b50', fillColor: '#55a889', fillOpacity: 0.3, weight: 2 }
             }).addTo(bufferDissolvido);
 
-            resultado.textContent = `Resultado: ${fmt(total)} - ${textoOpcao(atributo)}`;
+            resultado.textContent = `Resultado: ${fmt(total)}`;
             map.fitBounds(camada.getBounds(), { padding: [20, 20], maxZoom: 15 });
             analiseConcluida = true;
         } catch (erro) {
