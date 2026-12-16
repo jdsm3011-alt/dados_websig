@@ -11,6 +11,7 @@ const fmt = n => n.toLocaleString('pt-PT', { maximumFractionDigits: 1 });
 const textoOpcao = select => select.options[select.selectedIndex].textContent;
 const circulo = (coords, metros) =>
     turf.circle(coords, metros / 1000, { steps: 16, units: 'kilometers' });
+const uniao = areas => areas.reduce((a, b) => a ? turf.union(a, b) : b, null);
 
 function calcularAtributo(bgri, area, campo) {
     const [minX, minY, maxX, maxY] = turf.bbox(area);
@@ -19,14 +20,12 @@ function calcularAtributo(bgri, area, campo) {
     for (const feature of bgri.features) {
         try {
             const [x0, y0, x1, y1] = turf.bbox(feature);
-            if (x1 < minX || x0 > maxX || y1 < minY || y0 > maxY) continue;
+            const valor = Number(feature.properties[campo]);
+            if (x1 < minX || x0 > maxX || y1 < minY || y0 > maxY || !Number.isFinite(valor)) continue;
 
             const intersecao = turf.intersect(feature, area);
             const areaCelula = turf.area(feature);
-            const valor = Number(feature.properties[campo]);
-            if (intersecao && areaCelula && Number.isFinite(valor)) {
-                total += valor * turf.area(intersecao) / areaCelula;
-            }
+            if (intersecao && areaCelula) total += valor * turf.area(intersecao) / areaCelula;
         } catch (erro) {
             console.warn('Subsecção BGRI ignorada:', erro);
         }
@@ -43,10 +42,19 @@ function criarPopup(nome, atributo, total) {
 }
 
 function inicializarAreal(bgri, map) {
-    const [categoria, raio, atributo, estado, resultado] =
-        ['categoria', 'raio', 'atributo', 'estado', 'resultado'].map($);
+    const [categoria, raio, atributo, estado, resultado, botaoSimular] =
+        ['categoria', 'raio', 'atributo', 'estado', 'resultado', 'simular'].map($);
     const form = $('analise-form');
     const botao = form.querySelector('button[type="submit"]');
+    const metros = () => Number(raio.value);
+    const rotuloSimular = '＋ Simular novo equipamento';
+
+    Object.entries({ pontosPane: 650, bufferIndividualPane: 550, bufferDissolvidoPane: 500 })
+        .forEach(([nome, zIndex]) => {
+            const pane = map.getPane(nome) || map.createPane(nome);
+            pane.style.zIndex = zIndex;
+            pane.style.pointerEvents = nome === 'pontosPane' ? 'auto' : 'none';
+        });
 
     const temValor = (feature, campo) => {
         const v = feature.properties[campo];
@@ -63,9 +71,19 @@ function inicializarAreal(bgri, map) {
         [1, 2, 3].map(() => L.layerGroup().addTo(map));
     let pontosAtuais = [];
     let analiseConcluida = false;
+    let simulador, circuloSimulacao, timerSimulacao, bufferDissolvidoSim, totalPopulacaoSim;
+
+    const limparSimulacao = () => {
+        clearTimeout(timerSimulacao);
+        simulador?.remove();
+        circuloSimulacao?.remove();
+        simulador = circuloSimulacao = bufferDissolvidoSim = null;
+        botaoSimular.textContent = rotuloSimular;
+    };
 
     const invalidarAnalise = () => {
         analiseConcluida = false;
+        limparSimulacao();
         map.closePopup();
         bufferDissolvido.clearLayers();
         bufferIndividual.clearLayers();
@@ -77,8 +95,9 @@ function inicializarAreal(bgri, map) {
         const nomeCategoria = textoOpcao(categoria);
 
         invalidarAnalise();
+        botaoSimular.disabled = true;
         estado.textContent = 'A carregar os pontos…';
-        [camadaPontos, bufferDissolvido, bufferIndividual].forEach(g => g.clearLayers());
+        camadaPontos.clearLayers();
 
         try {
             if (!ficheiros[chave]) {
@@ -88,6 +107,7 @@ function inicializarAreal(bgri, map) {
             }
 
             pontosAtuais = ficheiros[chave].features.filter(f => f.geometry?.type === 'Point');
+            botaoSimular.disabled = !pontosAtuais.length;
 
             const camada = L.geoJSON(pontosAtuais, {
                 pointToLayer: (_, latlng) => L.circleMarker(latlng, {
@@ -95,10 +115,8 @@ function inicializarAreal(bgri, map) {
                     radius: 5, color: '#333', weight: 1, fillColor: '#e74c3c', fillOpacity: 1
                 }),
                 onEachFeature: (ponto, marcador) => {
-                    const nomePonto = ponto.properties.nome
-                        || ponto.properties.name
-                        || ponto.properties.NAME
-                        || `${nomeCategoria} (OpenStreetMap)`;
+                    const { nome, name, NAME } = ponto.properties;
+                    const nomePonto = nome || name || NAME || `${nomeCategoria} (OpenStreetMap)`;
 
                     marcador.on('click', () => {
                         if (!analiseConcluida) {
@@ -106,7 +124,7 @@ function inicializarAreal(bgri, map) {
                             return;
                         }
 
-                        const area = circulo(ponto.geometry.coordinates, Number(raio.value));
+                        const area = circulo(ponto.geometry.coordinates, metros());
                         bufferIndividual.clearLayers();
                         L.geoJSON(area, {
                             pane: 'bufferIndividualPane',
@@ -132,14 +150,40 @@ function inicializarAreal(bgri, map) {
         }
     });
 
-    raio.addEventListener('input', () => {
+    [raio, atributo].forEach(el => el.addEventListener(el === raio ? 'input' : 'change', () => {
         invalidarAnalise();
         if (pontosAtuais.length) estado.textContent = 'Configuração alterada. Clique em Analisar para atualizar os resultados.';
-    });
+    }));
 
-    atributo.addEventListener('change', () => {
-        invalidarAnalise();
-        if (pontosAtuais.length) estado.textContent = 'Configuração alterada. Clique em Analisar para atualizar os resultados.';
+    const atualizarSimulacao = () => {
+        clearTimeout(timerSimulacao);
+        timerSimulacao = setTimeout(() => {
+            const { lat, lng } = simulador.getLatLng();
+            const novoBuffer = circulo([lng, lat], metros());
+            const ganho = bufferDissolvidoSim ? turf.difference(novoBuffer, bufferDissolvidoSim) : novoBuffer;
+            const valor = ganho ? calcularAtributo(bgri, ganho, atributo.value) : 0;
+            const pct = totalPopulacaoSim ? (100 * valor / totalPopulacaoSim).toFixed(1) : '0.0';
+            simulador.setTooltipContent(`+${fmt(valor)} (${pct}%)`);
+        }, 40);
+    };
+
+    botaoSimular.addEventListener('click', () => {
+        if (simulador) return limparSimulacao();
+
+        bufferDissolvidoSim = uniao(pontosAtuais.map(p => circulo(p.geometry.coordinates, metros())));
+        totalPopulacaoSim = bgri.features.reduce((soma, f) =>
+            soma + (Number(f.properties[atributo.value]) || 0), 0);
+        simulador = L.marker(map.getCenter(), { draggable: true, zIndexOffset: 1000 })
+            .addTo(map).bindTooltip('', { permanent: true });
+        circuloSimulacao = L.circle(simulador.getLatLng(), {
+            radius: metros(), color: '#e63946', fillOpacity: 0.12
+        }).addTo(map);
+        simulador.on('drag', e => {
+            circuloSimulacao.setLatLng(e.latlng);
+            atualizarSimulacao();
+        });
+        botaoSimular.textContent = 'Cancelar simulação';
+        atualizarSimulacao();
     });
 
     form.addEventListener('submit', async evento => {
@@ -151,9 +195,7 @@ function inicializarAreal(bgri, map) {
         await new Promise(resolve => setTimeout(resolve, 0));
 
         try {
-            const area = pontosAtuais
-                .map(p => circulo(p.geometry.coordinates, Number(raio.value)))
-                .reduce((a, b) => turf.union(a, b));
+            const area = uniao(pontosAtuais.map(p => circulo(p.geometry.coordinates, metros())));
             const total = calcularAtributo(bgri, area, atributo.value);
 
             bufferIndividual.clearLayers();
@@ -174,22 +216,4 @@ function inicializarAreal(bgri, map) {
             botao.disabled = false;
         }
     });
-
-    const criarPanes = () => {
-        const configuracoes = {
-            pontosPane: 650,
-            bufferIndividualPane: 550,
-            bufferDissolvidoPane: 500
-        };
-
-        Object.entries(configuracoes).forEach(([nome, zIndex]) => {
-            if (!map.getPane(nome)) {
-                map.createPane(nome);
-            }
-            map.getPane(nome).style.zIndex = String(zIndex);
-            map.getPane(nome).style.pointerEvents = nome === 'pontosPane' ? 'auto' : 'none';
-        });
-    };
-
-    criarPanes();
 }
